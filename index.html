@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Health Reminder AI - Logika Cerdas Pola Hidup Sehat</title>
+    
+    <!-- Google Fonts & Icon Libraries -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Chart.js CDN for Professional Visualizations -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Custom Style Sheet -->
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Overlay on Mobile -->
+        <div class="sidebar-overlay" id="sidebar-overlay"></div>
+        <!-- 1. Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-logo">
+                    <i class="fa-solid fa-heart-pulse"></i>
+                </div>
+                <span class="brand-name">HealReminder AI</span>
+            </div>
+            
+            <ul class="menu-list">
+                <li class="menu-item active">
+                    <a href="#dashboard-view" class="menu-item-link">
+                        <i class="fa-solid fa-chart-line"></i>
+                        <span>Dashboard</span>
+                    </a>
+                </li>
+                <li class="menu-item">
+                    <a href="#water-view" class="menu-item-link">
+                        <i class="fa-solid fa-glass-water"></i>
+                        <span>Catatan Air</span>
+                    </a>
+                </li>
+                <li class="menu-item">
+                    <a href="#medicine-view" class="menu-item-link">
+                        <i class="fa-solid fa-pills"></i>
+                        <span>Jadwal Obat</span>
+                    </a>
+                </li>
+                <li class="menu-item">
+                    <a href="#sleep-view" class="menu-item-link">
+                        <i class="fa-solid fa-moon"></i>
+                        <span>Kualitas Tidur</span>
+                    </a>
+                </li>
+                <li class="menu-item">
+                    <a href="#profile-view" class="menu-item-link">
+                        <i class="fa-solid fa-user-gear"></i>
+                        <span>Profil & Settings</span>
+                    </a>
+                </li>
+            </ul>
+
+            <div class="sidebar-footer">
+                <a href="#profile-view" class="menu-item-link">
+                    <i class="fa-solid fa-circle-question"></i>
+                    <span>Bantuan & Support</span>
+                </a>
+            </div>
+        </aside>
+
+        <!-- 2. Main Content Wrapper -->
+        <main class="main-content">
+            <!-- Header Area -->
+            <header>
+                <button class="hamburger-menu-btn" id="btn-toggle-sidebar" aria-label="Toggle Sidebar Menu">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
+                <div class="header-search">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" placeholder="Cari data kesehatan...">
+                </div>
+                <div class="header-right">
+                    <button class="notification-badge-btn" onclick="document.querySelector('a[href=\'#profile-view\']').click();">
+                        <i class="fa-regular fa-bell"></i>
+                        <span class="badge-dot"></span>
+                    </button>
+                    <div class="user-profile-summary" onclick="document.querySelector('a[href=\'#profile-view\']').click();">
+                        <div class="user-info">
+                            <span class="user-name" id="header-user-name">Pengguna Baru</span>
+                            <span class="user-role" id="header-user-role">Belum Dikonfigurasi</span>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Content Body -->
+            <div class="content-body">
+                
+                <!-- Prompt Banner if Profile is Missing -->
+                <div id="profile-prompt-banner" class="ai-advice-banner" style="background: linear-gradient(135deg, rgba(244,63,94,0.1) 0%, rgba(245,158,11,0.1) 100%); border-color: rgba(244,63,94,0.2); display: none;">
+                    <div class="ai-avatar-glow" style="background: var(--accent-rose);"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                    <div class="ai-banner-content" style="justify-content: center;">
+                        <span class="ai-banner-title" style="color: var(--accent-rose);">Profil Belum Lengkap!</span>
+                        <span class="ai-banner-desc" style="color: var(--text-primary);">Harap isi data nama, berat, tinggi badan, dan riwayat kesehatan Anda di menu <a href="#profile-view" style="color: var(--accent-blue); text-decoration: underline;" onclick="document.querySelector('a[href=\'#profile-view\']').click();">Profil & Settings</a> agar AI Logic dapat menganalisis kondisi kesehatan Anda secara tepat.</span>
+                    </div>
+                </div>
+
+                <!-- ================== VIEW 1: DASHBOARD ================== -->
+                <section id="dashboard-view" class="app-view-section active">
+                    <div class="page-header">
+                        <h1 class="page-title">Overview Kesehatan</h1>
+                        <div class="page-actions">
+                            <span id="dashboard-health-status-pill" class="status-pill pending">Menunggu Analisis</span>
+                            <button class="btn btn-primary" onclick="document.querySelector('a[href=\'#profile-view\']').click();">
+                                <i class="fa-solid fa-user-pen"></i> Edit Profil
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Stats Grid -->
+                    <div class="grid-stats">
+                        <div class="stat-card">
+                            <div class="stat-card-left">
+                                <span class="stat-label">Status Tubuh (BMI)</span>
+                                <span class="stat-value" id="stat-bmi-value">-</span>
+                                <span class="stat-subtext" id="stat-bmi-category">Lengkapi data profil</span>
+                            </div>
+                            <div class="stat-icon-wrapper blue">
+                                <i class="fa-solid fa-weight-scale"></i>
+                            </div>
+                        </div>
+
+                        <div class="stat-card">
+                            <div class="stat-card-left">
+                                <span class="stat-label">Konsumsi Air Harian</span>
+                                <span class="stat-value" id="stat-water-value">0 ml</span>
+                                <span class="stat-subtext trend-up" id="stat-water-target">Target: 2000 ml</span>
+                            </div>
+                            <div class="stat-icon-wrapper cyan">
+                                <i class="fa-solid fa-glass-water"></i>
+                            </div>
+                            <div class="stat-card-progress" id="stat-water-progress-bar" style="width: 0%;"></div>
+                        </div>
+
+                        <div class="stat-card">
+                            <div class="stat-card-left">
+                                <span class="stat-label">Kepatuhan Obat</span>
+                                <span class="stat-value" id="stat-meds-value">0/0</span>
+                                <span class="stat-subtext trend-neutral" id="stat-meds-subtext">Belum terjadwal</span>
+                            </div>
+                            <div class="stat-icon-wrapper purple">
+                                <i class="fa-solid fa-prescription-bottle-medical"></i>
+                            </div>
+                        </div>
+
+                        <div class="stat-card">
+                            <div class="stat-card-left">
+                                <span class="stat-label">Durasi Tidur</span>
+                                <span class="stat-value" id="stat-sleep-value">-</span>
+                                <span class="stat-subtext trend-neutral" id="stat-sleep-subtext">Target: 22:00 - 06:00</span>
+                            </div>
+                            <div class="stat-icon-wrapper emerald">
+                                <i class="fa-solid fa-bed"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Main Split Layout -->
+                    <div class="grid-main-layout">
+                        <!-- Left Panel: Analytics Chart & Recommendations -->
+                        <div style="display: flex; flex-direction: column; gap: 28px;">
+                            <!-- Analytics Chart -->
+                            <div class="panel-card">
+                                <div class="panel-header">
+                                    <h2 class="panel-title">
+                                        <i class="fa-solid fa-chart-line"></i> Grafik Kualitas Tidur & Air Harian
+                                    </h2>
+                                </div>
+                                <div class="chart-container">
+                                    <canvas id="analyticsLineChart"></canvas>
+                                </div>
+                            </div>
+
+                            <!-- AI Recommendation Panel -->
+                            <div class="panel-card">
+                                <div class="panel-header">
+                                    <h2 class="panel-title">
+                                        <i class="fa-solid fa-brain" style="color: var(--accent-purple);"></i> Analisis & Rekomendasi Kesehatan AI Logic
+                                    </h2>
+                                </div>
+                                
+                                <div class="ai-advice-banner">
+                                    <div class="ai-avatar-glow"><i class="fa-solid fa-robot"></i></div>
+                                    <div class="ai-banner-content">
+                                        <span class="ai-banner-title">Saran Harian AI</span>
+                                        <span class="ai-banner-desc" id="ai-advice-text">Memuat analisis kesehatan Anda...</span>
+                                    </div>
+                                </div>
+
+                                <div class="recommendations-box">
+                                    <div class="recommendation-list-wrapper">
+                                        <h3 class="rec-title-header">
+                                            <i class="fa-solid fa-seedling" style="color: var(--accent-emerald);"></i> Makanan yang Dianjurkan
+                                        </h3>
+                                        <ul class="rec-list" id="diet-rec-list">
+                                            <!-- Dynamic content -->
+                                        </ul>
+                                    </div>
+
+                                    <div class="recommendation-list-wrapper">
+                                        <h3 class="rec-title-header">
+                                            <i class="fa-solid fa-triangle-exclamation" style="color: var(--accent-rose);"></i> Pantangan & Batasan
+                                        </h3>
+                                        <ul class="rec-list" id="avoid-rec-list">
+                                            <!-- Dynamic content -->
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Right Panel: Medicine Schedules & Logs -->
+                        <div style="display: flex; flex-direction: column; gap: 28px;">
+                            <!-- Profile Display Box -->
+                            <div id="dashboard-profile-box"></div>
+                            
+                            <!-- Today's Medicines Table -->
+                            <div class="panel-card">
+                                <div class="panel-header">
+                                    <h2 class="panel-title">
+                                        <i class="fa-solid fa-capsules" style="color: var(--accent-purple);"></i> Jadwal Obat Hari Ini
+                                    </h2>
+                                    <button class="btn btn-secondary btn-sm" onclick="document.querySelector('a[href=\'#medicine-view\']').click();">
+                                        + Atur
+                                    </button>
+                                </div>
+                                <div class="custom-table-wrapper">
+                                    <table class="custom-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Nama Obat</th>
+                                                <th>Dosis</th>
+                                                <th>Jadwal</th>
+                                                <th>Status</th>
+                                                <th>Aksi</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="dashboard-med-table-body">
+                                            <!-- Dynamic Javascript Rows -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <!-- Realtime Activity Log Feed -->
+                            <div class="panel-card">
+                                <div class="panel-header">
+                                    <h2 class="panel-title">
+                                        <i class="fa-solid fa-receipt"></i> Aktivitas Terbaru
+                                    </h2>
+                                </div>
+                                <div class="activity-feed-list" id="dashboard-activity-feed">
+                                    <!-- Dynamic Activity List -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ================== VIEW 2: WATER TRACKER ================== -->
+                <section id="water-view" class="app-view-section">
+                    <div class="page-header">
+                        <h1 class="page-title">Pengingat Minum Air</h1>
+                        <button class="btn btn-danger btn-sm" id="btn-reset-water">
+                            <i class="fa-solid fa-rotate-left"></i> Reset Catatan
+                        </button>
+                    </div>
+
+                    <div class="water-tracker-row">
+                        <!-- Left Panel: Graphic Glass Visualizer -->
+                        <div class="panel-card water-visualizer-card">
+                            <div class="water-glass-container">
+                                <div class="water-liquid" id="water-liquid-fill">
+                                    <!-- Simulated bubbles inside glass -->
+                                    <div class="water-bubble" style="left: 15%; animation-delay: 0.2s;"></div>
+                                    <div class="water-bubble" style="left: 45%; animation-delay: 0.9s;"></div>
+                                    <div class="water-bubble" style="left: 75%; animation-delay: 1.5s;"></div>
+                                    <div class="water-bubble" style="left: 30%; animation-delay: 2.1s;"></div>
+                                </div>
+                            </div>
+                            <div style="text-align: center; margin-bottom: 24px;">
+                                <span id="water-consumed-text" style="font-size: 32px; font-weight: 800; color: #fff;">0 ml</span>
+                                <span id="water-target-text" style="font-size: 18px; color: var(--text-secondary);">/ 2000 ml</span>
+                            </div>
+                            <div class="water-preset-grid">
+                                <div class="water-preset-btn" data-vol="250">
+                                    <i class="fa-solid fa-glass-water-droplet"></i>
+                                    <span class="water-preset-vol">250 ml</span>
+                                    <span class="water-preset-lbl">Gelas Kecil</span>
+                                </div>
+                                <div class="water-preset-btn" data-vol="350">
+                                    <i class="fa-solid fa-glass-water"></i>
+                                    <span class="water-preset-vol">350 ml</span>
+                                    <span class="water-preset-lbl">Mug / Cup</span>
+                                </div>
+                                <div class="water-preset-btn" data-vol="600">
+                                    <i class="fa-solid fa-bottle-water"></i>
+                                    <span class="water-preset-vol">600 ml</span>
+                                    <span class="water-preset-lbl">Botol Sedang</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Right Panel: Custom Manual Input & Daily History logs -->
+                        <div class="panel-card" style="justify-content: flex-start;">
+                            <h3 style="font-size: 16px; font-weight: 700; color: #fff;">Catat Jumlah Custom</h3>
+                            <form id="log-custom-water-form" style="display: flex; gap: 12px; margin-top: 4px;">
+                                <input type="number" id="custom-water-input" class="form-control" placeholder="Contoh: 500" required min="1" max="2000" style="flex: 1;">
+                                <button type="submit" class="btn btn-primary">Catat Air</button>
+                            </form>
+
+                            <div style="border-top: 1px solid var(--border-color); padding-top: 20px; margin-top: 20px; display: flex; flex-direction: column; gap: 12px;">
+                                <h3 style="font-size: 16px; font-weight: 700; color: #fff;"><i class="fa-solid fa-list-check"></i> Riwayat Minum Hari Ini</h3>
+                                <div id="water-history-list" style="max-height: 250px; overflow-y: auto;">
+                                    <!-- Javascript list items -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ================== VIEW 3: MEDICATION TRACKER ================== -->
+                <section id="medicine-view" class="app-view-section">
+                    <div class="page-header">
+                        <h1 class="page-title">Jadwal Minum Obat</h1>
+                        <button class="btn btn-primary" id="btn-open-add-med-modal">
+                            <i class="fa-solid fa-plus"></i> Tambah Jadwal Obat
+                        </button>
+                    </div>
+
+                    <!-- Medications Cards List -->
+                    <div class="tag-selector-wrapper" style="margin-bottom: 8px;">
+                        <span class="status-pill completed">AI Reminder Terintegrasi</span>
+                    </div>
+
+                    <div class="grid-stats" id="medication-list-grid" style="grid-template-columns: repeat(3, 1fr); gap: 24px;">
+                        <!-- Dynamic medicine schedule boxes -->
+                    </div>
+                </section>
+
+                <!-- ================== VIEW 4: SLEEP TRACKER ================== -->
+                <section id="sleep-view" class="app-view-section">
+                    <div class="page-header">
+                        <h1 class="page-title">Pengingat & Kualitas Tidur</h1>
+                        <span id="sleep-target-show" class="status-pill completed">22:00 - 06:00</span>
+                    </div>
+
+                    <div class="sleep-logs-grid">
+                        <!-- Left Panel: Clock and Sleep Target Setter -->
+                        <div style="display: flex; flex-direction: column; gap: 28px;">
+                            <div class="panel-card sleep-clock-display">
+                                <div class="sleep-time-ring">
+                                    <i class="fa-solid fa-moon"></i>
+                                </div>
+                                <h3 style="font-size: 18px; font-weight: 700; color: #fff; text-align: center;">Jaga Waktu Istirahat</h3>
+                                <p style="font-size: 13px; color: var(--text-secondary); text-align: center; line-height: 1.5; margin-top: 8px;">AI Logic menggunakan target tidur untuk memicu alarm pengingat istirahat malam dan alarm menyambut pagi di perangkat Anda.</p>
+                            </div>
+
+                            <div class="panel-card">
+                                <h3 style="font-size: 16px; font-weight: 700; color: #fff;">Pengaturan Target Waktu</h3>
+                                <form id="form-sleep-targets" style="display: flex; flex-direction: column; gap: 14px;">
+                                    <div class="form-group-row">
+                                        <div class="form-group">
+                                            <label class="form-label">Jam Tidur Target</label>
+                                            <input type="time" id="input-sleep-target-time" class="form-control" required>
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="form-label">Jam Bangun Target</label>
+                                            <input type="time" id="input-wake-target-time" class="form-control" required>
+                                        </div>
+                                    </div>
+                                    <button type="submit" class="btn btn-secondary">Simpan Target</button>
+                                </form>
+                            </div>
+                        </div>
+
+                        <!-- Right Panel: Log actual sleep & history logs -->
+                        <div class="panel-card">
+                            <h2 class="panel-title"><i class="fa-solid fa-circle-check"></i> Catat Durasi Tidur Semalam</h2>
+                            <form id="form-log-sleep" style="display: flex; flex-direction: column; gap: 14px;">
+                                <div class="form-group-row">
+                                    <div class="form-group">
+                                        <label class="form-label">Mulai Tidur (Jam)</label>
+                                        <input type="time" id="actual-sleep-time" class="form-control" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">Bangun Pagi (Jam)</label>
+                                        <input type="time" id="actual-wake-time" class="form-control" required>
+                                    </div>
+                                </div>
+                                <button type="submit" class="btn btn-primary">Catat Durasi Tidur</button>
+                            </form>
+
+                            <div style="border-top: 1px solid var(--border-color); padding-top: 20px; margin-top: 10px;">
+                                <h3 style="font-size: 16px; font-weight: 700; color: #fff; margin-bottom: 12px;"><i class="fa-solid fa-clock-rotate-left"></i> Riwayat Tidur Terakhir</h3>
+                                <div class="custom-table-wrapper">
+                                    <table class="custom-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Tanggal</th>
+                                                <th>Tidur</th>
+                                                <th>Bangun</th>
+                                                <th>Durasi</th>
+                                                <th>Status</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="sleep-history-body">
+                                            <!-- Javascript items -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ================== VIEW 5: PROFILE & SETTINGS ================== -->
+                <section id="profile-view" class="app-view-section">
+                    <div class="page-header">
+                        <h1 class="page-title">Profil Kesehatan & Pengaturan Notifikasi</h1>
+                    </div>
+
+                    <div class="grid-main-layout" style="grid-template-columns: 1.5fr 1fr;">
+                        <!-- Left Panel: Profile Detail Form -->
+                        <div class="panel-card">
+                            <h2 class="panel-title"><i class="fa-solid fa-user-doctor"></i> Detail Biometrik Kesehatan</h2>
+                            
+                            <form id="form-health-profile">
+                                <div class="form-group-row">
+                                    <div class="form-group">
+                                        <label class="form-label">Nama Lengkap</label>
+                                        <input type="text" id="input-profile-name" class="form-control" placeholder="Contoh: Olivia Chen" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">Umur (Tahun)</label>
+                                        <input type="number" id="input-profile-age" class="form-control" placeholder="Contoh: 28" required min="1" max="120">
+                                    </div>
+                                </div>
+
+                                <div class="form-group-row">
+                                    <div class="form-group">
+                                        <label class="form-label">Berat Badan (Kg)</label>
+                                        <input type="number" id="input-profile-weight" class="form-control" placeholder="Contoh: 58" required min="10" max="300" step="0.1">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">Tinggi Badan (Cm)</label>
+                                        <input type="number" id="input-profile-height" class="form-control" placeholder="Contoh: 165" required min="50" max="250" step="0.1">
+                                    </div>
+                                </div>
+
+                                <div class="form-group">
+                                    <label class="form-label">Jadwal Target Minum Air Harian (ml)</label>
+                                    <input type="number" id="input-water-target-override" class="form-control" placeholder="Default dihitung otomatis berdasarkan berat badan">
+                                </div>
+
+                                <div class="form-group">
+                                    <label class="form-label">Penyakit yang Dimiliki (Opsional)</label>
+                                    <div class="tag-selector-wrapper">
+                                        <input type="checkbox" id="illness-diabetes" value="Diabetes" class="illness-checkbox tag-checkbox-input">
+                                        <label for="illness-diabetes" class="tag-checkbox-label">Diabetes</label>
+
+                                        <input type="checkbox" id="illness-hipertensi" value="Hipertensi" class="illness-checkbox tag-checkbox-input">
+                                        <label for="illness-hipertensi" class="tag-checkbox-label">Hipertensi</label>
+
+                                        <input type="checkbox" id="illness-lambung" value="Asam Lambung" class="illness-checkbox tag-checkbox-input">
+                                        <label for="illness-lambung" class="tag-checkbox-label">Asam Lambung</label>
+
+                                        <input type="checkbox" id="illness-anemia" value="Anemia" class="illness-checkbox tag-checkbox-input">
+                                        <label for="illness-anemia" class="tag-checkbox-label">Anemia</label>
+                                    </div>
+                                </div>
+
+                                <div class="form-group">
+                                    <label class="form-label">Keluhan Kesehatan Utama saat Ini</label>
+                                    <textarea id="input-profile-complaints" class="form-control" rows="3" placeholder="Contoh: sering pusing sore hari, lambung kembung sesudah minum kopi..."></textarea>
+                                </div>
+
+                                <div style="border-top: 1px solid var(--border-color); padding-top: 20px; display: flex; justify-content: space-between;">
+                                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Simpan Profil</button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <!-- Right Panel: Notification Configuration (Browser & Telegram) -->
+                        <div style="display: flex; flex-direction: column; gap: 28px;">
+                            <!-- Notification Toggles -->
+                            <div class="panel-card">
+                                <h2 class="panel-title"><i class="fa-solid fa-bell"></i> Saluran Notifikasi</h2>
+                                
+                                <div style="display: flex; flex-direction: column; gap: 14px;">
+                                    <label class="switch-control-label">
+                                        <div>
+                                            <span style="font-size: 14px; font-weight: 700; display: block; color: #fff;">Notifikasi Browser</span>
+                                            <span style="font-size: 11px; color: var(--text-secondary);">Munculkan pop-up peringatan di pojok layar</span>
+                                        </div>
+                                        <input type="checkbox" id="switch-browser-notif" class="switch-input">
+                                        <div class="switch-toggle-track"><span class="switch-toggle-thumb"></span></div>
+                                    </label>
+
+                                    <label class="switch-control-label">
+                                        <div>
+                                            <span style="font-size: 14px; font-weight: 700; display: block; color: #fff;">Notifikasi Telegram</span>
+                                            <span style="font-size: 11px; color: var(--text-secondary);">Kirim peringatan terjadwal langsung ke Chat Anda</span>
+                                        </div>
+                                        <input type="checkbox" id="switch-telegram-enabled" class="switch-input">
+                                        <div class="switch-toggle-track"><span class="switch-toggle-thumb"></span></div>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- Telegram connection parameters -->
+                            <div class="panel-card">
+                                <h2 class="panel-title"><i class="fa-brands fa-telegram" style="color: #229ED9;"></i> Konfigurasi Bot Telegram</h2>
+                                
+                                <div class="telegram-connection-box">
+                                    <div class="telegram-status-bar">
+                                        <span style="font-size: 13px; font-weight: 700; color: #fff;">Status Integrasi</span>
+                                        <span id="telegram-connection-status" class="telegram-status-pill disconnected">Belum Dikonfigurasi</span>
+                                    </div>
+
+                                    <div style="border-top: 1px dashed var(--border-color); padding-top: 12px;">
+                                        <span style="font-size: 12px; font-weight: 700; color: #fff; display: block; margin-bottom: 6px;">Cara menyambungkan:</span>
+                                        <ol class="instructions-list">
+                                            <li>Buka bot Telegram: <a href="https://t.me/kesehatan_jasmani_bot" target="_blank" style="color: var(--accent-blue); text-decoration: underline;">@kesehatan_jasmani_bot</a></li>
+                                            <li>Tekan tombol <b>/start</b> di dalam chat bot tersebut.</li>
+                                            <li>Cari tahu Chat ID Anda (bisa didapatkan melalui bot seperti <a href="https://t.me/userinfobot" target="_blank" style="color: var(--accent-blue);">@userinfobot</a>).</li>
+                                            <li>Masukkan Chat ID Anda di kolom di bawah ini dan tekan simpan profil.</li>
+                                        </ol>
+                                    </div>
+
+                                    <div class="form-group" style="margin-bottom: 0;">
+                                        <label class="form-label">Telegram Chat ID Anda</label>
+                                        <input type="text" id="input-telegram-chat-id" class="form-control" placeholder="Contoh: 123456789">
+                                    </div>
+
+                                    <div class="telegram-btn-group">
+                                        <button type="button" class="btn btn-secondary btn-sm" id="btn-test-telegram" style="flex: 1;">
+                                            Tes Notifikasi
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Dangerous settings zone -->
+                            <div class="panel-card" style="border-color: rgba(244,63,94,0.3);">
+                                <h2 class="panel-title" style="color: var(--accent-rose);"><i class="fa-solid fa-triangle-exclamation"></i> Zona Berbahaya</h2>
+                                <p style="font-size: 12px; color: var(--text-secondary); line-height: 1.5;">Hapus seluruh log, riwayat biometrik, jadwal obat, dan target kesehatan yang tersimpan di browser ini secara permanen.</p>
+                                <button type="button" class="btn btn-danger" id="btn-reset-all-data">
+                                    <i class="fa-solid fa-trash-can"></i> Bersihkan Semua Data
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- ================== MODAL: ADD MEDICATION ================== -->
+    <div id="modal-add-medication" class="modal-overlay">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 class="modal-title">Tambah Jadwal Obat Baru</h2>
+                <button class="modal-close-btn" id="btn-close-add-med-modal">&times;</button>
+            </div>
+            
+            <form id="form-add-medication">
+                <div class="form-group">
+                    <label class="form-label">Nama Obat / Vitamin</label>
+                    <input type="text" id="med-name" class="form-control" placeholder="Contoh: Metformin / Vitamin C" required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Dosis / Aturan Pakai</label>
+                    <input type="text" id="med-dosage" class="form-control" placeholder="Contoh: 1 Tablet (500mg) Sesudah Makan" required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Jadwal Minum Obat (Jam)</label>
+                    <div id="med-time-fields-container" style="display: flex; flex-direction: column; gap: 8px;">
+                        <div class="form-group-row">
+                            <input type="time" class="form-control med-time-input" required>
+                            <span style="width: 38px;"></span> <!-- Space aligner -->
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-add-time-field" style="margin-top: 10px; width: fit-content;">
+                        <i class="fa-solid fa-plus"></i> Tambah Jam Lain
+                    </button>
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; border-top: 1px solid var(--border-color); padding-top: 18px;">
+                    <button type="button" class="btn btn-secondary" onclick="document.getElementById('btn-close-add-med-modal').click();">Batal</button>
+                    <button type="submit" class="btn btn-primary">Simpan Jadwal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- App Module Scripts -->
+    <script src="js/storage.js"></script>
+    <script src="js/analysis.js"></script>
+    <script src="js/reminder.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
