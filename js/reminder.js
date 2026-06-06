@@ -17,7 +17,11 @@ const TelegramConfig = {
             })
         }).then(response => {
             if (!response.ok) {
-                throw new Error("Gagal mengirim notifikasi Telegram");
+                return response.json().then(errData => {
+                    throw new Error(errData.description || "Gagal mengirim notifikasi Telegram");
+                }).catch(() => {
+                    throw new Error("Gagal mengirim notifikasi Telegram");
+                });
             }
             return response.json();
         });
@@ -78,7 +82,17 @@ const ReminderSystem = {
 
         // 2. Telegram notification
         if (profile.telegramEnabled && profile.telegramChatId) {
-            const telegramMessage = `🔔 <b>${title}</b>\n\n${message}\n\n<i>Dikirim secara otomatis oleh Health Reminder AI</i>`;
+            // Helper function to escape HTML special characters for Telegram compatibility
+            const escapeHTML = (text) => {
+                if (!text) return '';
+                return text.toString()
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;');
+            };
+            const escapedTitle = escapeHTML(title);
+            const escapedMessage = escapeHTML(message);
+            const telegramMessage = `🔔 <b>${escapedTitle}</b>\n\n${escapedMessage}\n\n<i>Dikirim secara otomatis oleh Health Reminder AI</i>`;
             TelegramConfig.sendMessage(profile.telegramChatId, telegramMessage)
                 .then(() => console.log("Telegram notification sent successfully."))
                 .catch(err => {
@@ -106,7 +120,9 @@ const ReminderSystem = {
 
     checkReminders() {
         const now = new Date();
-        const timeString = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+        const hours = String(now.getHours()).padStart(2, '0');
+        const minutes = String(now.getMinutes()).padStart(2, '0');
+        const timeString = `${hours}:${minutes}`;
         const todayStr = now.toDateString();
 
         const profile = Storage.getProfile();
@@ -165,6 +181,9 @@ const ReminderSystem = {
                 const lastLog = waterLogs.history[waterLogs.history.length - 1];
                 const [h, m] = lastLog.time.split(':').map(Number);
                 lastDrankTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m);
+            } else {
+                // Default to 07:00 today (start of active hours) if no water logged yet today
+                lastDrankTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 7, 0);
             }
 
             const timeSinceLastDrankMs = lastDrankTime ? (now - lastDrankTime) : (now - this.lastWaterCheck);

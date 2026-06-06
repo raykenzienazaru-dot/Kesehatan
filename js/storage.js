@@ -59,7 +59,9 @@ const Storage = {
         const logs = this.getWaterLogs();
         logs.consumed += amount;
         const now = new Date();
-        const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const hours = String(now.getHours()).padStart(2, '0');
+        const minutes = String(now.getMinutes()).padStart(2, '0');
+        const timeStr = `${hours}:${minutes}`;
         logs.history.push({ time: timeStr, amount });
         this.saveWaterLogs(logs);
         this.addActivityLog('water', `Minum air putih sebanyak ${amount} ml`);
@@ -212,7 +214,9 @@ const Storage = {
     addActivityLog(type, text) {
         const logs = this.getActivityLogs();
         const now = new Date();
-        const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const hours = String(now.getHours()).padStart(2, '0');
+        const minutes = String(now.getMinutes()).padStart(2, '0');
+        const timeStr = `${hours}:${minutes}`;
         const dateStr = now.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
         
         logs.unshift({

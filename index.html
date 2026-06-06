@@ -76,8 +76,8 @@
                     <i class="fa-solid fa-bars"></i>
                 </button>
                 <div class="header-search">
-                    <i class="fa-solid fa-magnifying-glass"></i>
-                    <input type="text" placeholder="Cari data kesehatan...">
+                    <i class="fa-solid fa-magnifying-glass" id="btn-search-trigger"></i>
+                    <input type="text" id="search-input" placeholder="Cari data kesehatan...">
                 </div>
                 <div class="header-right">
                     <button class="notification-badge-btn" onclick="document.querySelector('a[href=\'#profile-view\']').click();">
@@ -215,6 +215,19 @@
                                             <!-- Dynamic content -->
                                         </ul>
                                     </div>
+                                </div>
+                            </div>
+
+                            <!-- Active Health Reminders Panel -->
+                            <div class="panel-card">
+                                <div class="panel-header">
+                                    <h2 class="panel-title">
+                                        <i class="fa-solid fa-bell" style="color: var(--accent-amber);"></i> Detail Pengingat Kesehatan
+                                    </h2>
+                                    <span id="reminders-global-status" class="status-pill completed">Sistem Aktif</span>
+                                </div>
+                                <div class="active-reminders-list" id="active-reminders-list">
+                                    <!-- Dynamic content -->
                                 </div>
                             </div>
                         </div>
@@ -500,7 +513,10 @@
                                 <div style="display: flex; flex-direction: column; gap: 14px;">
                                     <label class="switch-control-label">
                                         <div>
-                                            <span style="font-size: 14px; font-weight: 700; display: block; color: #fff;">Notifikasi Browser</span>
+                                            <span style="font-size: 14px; font-weight: 700; display: inline-flex; align-items: center; gap: 8px; color: #fff;">
+                                                Notifikasi Browser
+                                                <span id="browser-notif-status-pill" class="status-pill" style="font-size: 9px; padding: 2px 6px;">Mengecek...</span>
+                                            </span>
                                             <span style="font-size: 11px; color: var(--text-secondary);">Munculkan pop-up peringatan di pojok layar</span>
                                         </div>
                                         <input type="checkbox" id="switch-browser-notif" class="switch-input">
@@ -603,6 +619,26 @@
                     <button type="submit" class="btn btn-primary">Simpan Jadwal</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- ================== MODAL: SEARCH RESULTS ================== -->
+    <div id="modal-search-results" class="modal-overlay">
+        <div class="modal-card" style="max-width: 600px; width: 90%;">
+            <div class="modal-header">
+                <h2 class="modal-title"><i class="fa-solid fa-magnifying-glass" style="color: var(--accent-blue);"></i> Hasil Pencarian</h2>
+                <button class="modal-close-btn" id="btn-close-search-modal">&times;</button>
+            </div>
+            
+            <div class="modal-body" style="max-height: 450px; overflow-y: auto; padding-right: 4px; display: flex; flex-direction: column; gap: 16px;">
+                <div id="search-query-info" style="font-size: 13px; color: var(--text-secondary); border-bottom: 1px solid var(--border-color); padding-bottom: 10px;">
+                    Menampilkan hasil untuk: "<span id="search-keyword-span" style="color: #fff; font-weight: 600;"></span>"
+                </div>
+                
+                <div id="search-results-content" style="display: flex; flex-direction: column; gap: 20px;">
+                    <!-- Dynamic Search Results -->
+                </div>
+            </div>
         </div>
     </div>
 

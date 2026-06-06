@@ -313,6 +313,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Draw Sleep vs Water Intake chart
         drawAnalyticsChart(sleepLogs.history, waterLogs);
+        renderActiveReminders();
     }
 
     function getActivityIcon(type) {
@@ -621,7 +622,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         // Browser Notification Switch
-        document.getElementById('switch-browser-notif').checked = profile.browserNotificationEnabled || false;
+        const browserPermGranted = window.Notification && Notification.permission === 'granted';
+        document.getElementById('switch-browser-notif').checked = (profile.browserNotificationEnabled && browserPermGranted);
+        updateBrowserNotifStatusPill();
 
         // Illness checkboxes
         const checkboxes = document.querySelectorAll('.illness-checkbox');
@@ -686,16 +689,388 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Switch Notification Settings
+    // --- BROWSER PERMISSION STATUS PILL ---
+    function updateBrowserNotifStatusPill() {
+        const statusPill = document.getElementById('browser-notif-status-pill');
+        if (!statusPill) return;
+
+        if (!window.Notification) {
+            statusPill.className = 'status-pill skipped';
+            statusPill.textContent = 'Tidak Didukung';
+            return;
+        }
+
+        switch (Notification.permission) {
+            case 'granted':
+                statusPill.className = 'status-pill completed';
+                statusPill.textContent = 'Izin Aktif';
+                break;
+            case 'denied':
+                statusPill.className = 'status-pill skipped';
+                statusPill.textContent = 'Izin Diblokir';
+                break;
+            case 'default':
+            default:
+                statusPill.className = 'status-pill pending';
+                statusPill.textContent = 'Belum Aktif';
+                break;
+        }
+    }
+
+    // --- AUTO-SAVE NOTIFICATION SETTINGS ---
+    function saveNotificationSettings() {
+        const profile = Storage.getProfile();
+        profile.telegramChatId = document.getElementById('input-telegram-chat-id').value.trim();
+        profile.telegramEnabled = document.getElementById('switch-telegram-enabled').checked;
+        profile.browserNotificationEnabled = document.getElementById('switch-browser-notif').checked;
+        Storage.saveProfile(profile);
+        updateBrowserNotifStatusPill();
+        
+        // Update connection status label immediately
+        const tgStatusLabel = document.getElementById('telegram-connection-status');
+        if (profile.telegramChatId) {
+            tgStatusLabel.className = 'telegram-status-pill connected';
+            tgStatusLabel.textContent = 'Terkoneksi';
+        } else {
+            tgStatusLabel.className = 'telegram-status-pill disconnected';
+            tgStatusLabel.textContent = 'Belum Dikonfigurasi';
+        }
+
+        // Refresh dynamic reminders list on dashboard if currently active
+        const activeSection = document.querySelector('.app-view-section.active');
+        if (activeSection && activeSection.id === 'dashboard-view') {
+            renderActiveReminders();
+        }
+    }
+
+    // Bind auto-save listeners
+    const switchTelegram = document.getElementById('switch-telegram-enabled');
+    const inputTelegramChatId = document.getElementById('input-telegram-chat-id');
     const switchBrowserNotif = document.getElementById('switch-browser-notif');
+
+    if (switchTelegram) {
+        switchTelegram.addEventListener('change', () => {
+            if (switchTelegram.checked && !inputTelegramChatId.value.trim()) {
+                alert("Harap masukkan Chat ID Telegram terlebih dahulu.");
+                switchTelegram.checked = false;
+                return;
+            }
+            saveNotificationSettings();
+        });
+    }
+
+    if (inputTelegramChatId) {
+        inputTelegramChatId.addEventListener('change', saveNotificationSettings);
+        inputTelegramChatId.addEventListener('blur', saveNotificationSettings);
+    }
+
     if (switchBrowserNotif) {
         switchBrowserNotif.addEventListener('change', () => {
             if (switchBrowserNotif.checked) {
                 ReminderSystem.requestBrowserPermission().then(granted => {
-                    if (!granted) {
+                    if (granted) {
+                        saveNotificationSettings();
+                    } else {
                         switchBrowserNotif.checked = false;
+                        alert("Izin notifikasi ditolak oleh browser. Harap aktifkan izin di pengaturan browser Anda.");
+                        saveNotificationSettings();
                     }
                 });
+            } else {
+                saveNotificationSettings();
+            }
+        });
+    }
+
+    // --- ACTIVE REMINDERS RENDERER ---
+    function renderActiveReminders() {
+        const profile = Storage.getProfile();
+        const analysis = AnalysisEngine.analyze(profile);
+        const medicines = Storage.getMedicines();
+        const sleepLogs = Storage.getSleepLogs();
+
+        const remindersContainer = document.getElementById('active-reminders-list');
+        const globalStatusPill = document.getElementById('reminders-global-status');
+
+        if (!remindersContainer || !globalStatusPill) return;
+
+        const isBrowserNotif = profile.browserNotificationEnabled && window.Notification && Notification.permission === 'granted';
+        const isTelegramNotif = profile.telegramEnabled && profile.telegramChatId;
+
+        // Update global status pill
+        if (!isBrowserNotif && !isTelegramNotif) {
+            globalStatusPill.className = 'status-pill skipped';
+            globalStatusPill.textContent = 'Semua Saluran Mati';
+        } else {
+            globalStatusPill.className = 'status-pill completed';
+            let activeChannels = [];
+            if (isBrowserNotif) activeChannels.push('Browser');
+            if (isTelegramNotif) activeChannels.push('Telegram');
+            globalStatusPill.textContent = `Aktif (${activeChannels.join(' & ')})`;
+        }
+
+        // 1. Water Intake
+        const waterTarget = profile.waterTarget || analysis.waterTargetMl;
+        const waterRemindDesc = isBrowserNotif || isTelegramNotif
+            ? "Mengingatkan Anda untuk minum air setiap 2 jam (pukul 07:00 - 22:00) jika belum mencapai target air harian."
+            : "<span style='color: var(--accent-rose);'>Mati - Aktifkan saluran notifikasi untuk menerima pengingat ini.</span>";
+
+        // 2. Medication Intake
+        let medScheduleText = "Tidak ada jadwal aktif";
+        const allTimes = [];
+        medicines.forEach(m => m.times.forEach(t => { if (!allTimes.includes(t)) allTimes.push(t); }));
+        allTimes.sort();
+
+        if (allTimes.length > 0) {
+            medScheduleText = `Jadwal: ${allTimes.join(', ')}`;
+        }
+
+        const medRemindDesc = isBrowserNotif || isTelegramNotif
+            ? `Mengingatkan minum obat tepat waktu sesuai dengan jadwal yang telah Anda tentukan (aktif untuk ${medicines.length} obat).`
+            : "<span style='color: var(--accent-rose);'>Mati - Aktifkan saluran notifikasi untuk menerima pengingat ini.</span>";
+
+        // 3. Sleep & Wake Targets
+        const sleepRemindDesc = isBrowserNotif || isTelegramNotif
+            ? "Mengingatkan Anda untuk bersiap tidur agar menjaga konsistensi jam istirahat malam."
+            : "<span style='color: var(--accent-rose);'>Mati - Aktifkan saluran notifikasi untuk menerima pengingat ini.</span>";
+
+        const wakeRemindDesc = isBrowserNotif || isTelegramNotif
+            ? "Menyambut pagi pada jam bangun target Anda dengan pengingat minum air putih hangat."
+            : "<span style='color: var(--accent-rose);'>Mati - Aktifkan saluran notifikasi untuk menerima pengingat ini.</span>";
+
+        // 4. Sports Reminder
+        const sportsRemindDesc = isBrowserNotif || isTelegramNotif
+            ? "Mengingatkan untuk berolahraga ringan sore hari demi kebugaran tubuh dan sirkulasi darah."
+            : "<span style='color: var(--accent-rose);'>Mati - Aktifkan saluran notifikasi untuk menerima pengingat ini.</span>";
+
+        remindersContainer.innerHTML = `
+            <div class="reminder-item">
+                <div class="reminder-icon-box water"><i class="fa-solid fa-glass-water"></i></div>
+                <div class="reminder-content">
+                    <div class="reminder-title">
+                        <span>Pengingat Minum Air (Hidrasi)</span>
+                        <span class="reminder-schedule">Setiap 2 Jam</span>
+                    </div>
+                    <div class="reminder-desc">${waterRemindDesc}</div>
+                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Target Harian: <strong>${waterTarget} ml</strong></div>
+                </div>
+            </div>
+
+            <div class="reminder-item">
+                <div class="reminder-icon-box medicine"><i class="fa-solid fa-pills"></i></div>
+                <div class="reminder-content">
+                    <div class="reminder-title">
+                        <span>Pengingat Jadwal Obat</span>
+                        <span class="reminder-schedule">Sesuai Jam Obat</span>
+                    </div>
+                    <div class="reminder-desc">${medRemindDesc}</div>
+                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">${medScheduleText}</div>
+                </div>
+            </div>
+
+            <div class="reminder-item">
+                <div class="reminder-icon-box sleep"><i class="fa-solid fa-moon"></i></div>
+                <div class="reminder-content">
+                    <div class="reminder-title">
+                        <span>Pengingat Istirahat Malam</span>
+                        <span class="reminder-schedule">Jam ${sleepLogs.targetSleepTime}</span>
+                    </div>
+                    <div class="reminder-desc">${sleepRemindDesc}</div>
+                </div>
+            </div>
+
+            <div class="reminder-item">
+                <div class="reminder-icon-box wake"><i class="fa-solid fa-sun"></i></div>
+                <div class="reminder-content">
+                    <div class="reminder-title">
+                        <span>Pengingat Bangun Pagi</span>
+                        <span class="reminder-schedule">Jam ${sleepLogs.targetWakeTime}</span>
+                    </div>
+                    <div class="reminder-desc">${wakeRemindDesc}</div>
+                </div>
+            </div>
+
+            <div class="reminder-item">
+                <div class="reminder-icon-box sports"><i class="fa-solid fa-running"></i></div>
+                <div class="reminder-content">
+                    <div class="reminder-title">
+                        <span>Pengingat Olahraga Sore</span>
+                        <span class="reminder-schedule">Sore 16:30</span>
+                    </div>
+                    <div class="reminder-desc">${sportsRemindDesc}</div>
+                </div>
+            </div>
+        `;
+    }
+
+    // --- SEARCH SYSTEM ---
+    const searchInput = document.getElementById('search-input');
+    const btnSearchTrigger = document.getElementById('btn-search-trigger');
+    const modalSearchResults = document.getElementById('modal-search-results');
+    const btnCloseSearchModal = document.getElementById('btn-close-search-modal');
+    const searchKeywordSpan = document.getElementById('search-keyword-span');
+    const searchResultsContent = document.getElementById('search-results-content');
+
+    function performSearch() {
+        const query = searchInput.value.trim().toLowerCase();
+        if (!query) {
+            alert("Harap masukkan kata kunci pencarian.");
+            return;
+        }
+
+        searchKeywordSpan.textContent = query;
+        searchResultsContent.innerHTML = '';
+
+        const profile = Storage.getProfile();
+        const waterLogs = Storage.getWaterLogs();
+        const medicines = Storage.getMedicines();
+        const sleepLogs = Storage.getSleepLogs();
+        const activityLogs = Storage.getActivityLogs();
+
+        let resultsFound = false;
+
+        // Helper to add search result item
+        function addResultItem(category, title, desc, icon = 'fa-circle-info', badgeText = '') {
+            resultsFound = true;
+            let catContainer = document.getElementById(`search-cat-${category}`);
+            if (!catContainer) {
+                const catWrapper = document.createElement('div');
+                catWrapper.className = 'search-result-category';
+                catWrapper.id = `search-cat-wrapper-${category}`;
+                
+                let categoryLabel = '';
+                switch(category) {
+                    case 'profile': categoryLabel = 'Profil & Kondisi Fisik'; break;
+                    case 'meds': categoryLabel = 'Jadwal Obat'; break;
+                    case 'activity': categoryLabel = 'Riwayat & Aktivitas'; break;
+                    case 'rules': categoryLabel = 'Saran & Aturan Kesehatan (AI)'; break;
+                }
+
+                catWrapper.innerHTML = `
+                    <div class="search-category-title">${categoryLabel}</div>
+                    <div id="search-cat-${category}" style="display: flex; flex-direction: column; gap: 10px; margin-top: 8px;"></div>
+                `;
+                searchResultsContent.appendChild(catWrapper);
+                catContainer = document.getElementById(`search-cat-${category}`);
+            }
+
+            const item = document.createElement('div');
+            item.className = 'search-result-item';
+            item.innerHTML = `
+                <div class="search-result-item-title">
+                    <i class="${icon}" style="color: var(--accent-blue);"></i>
+                    <span>${title}</span>
+                    ${badgeText ? `<span class="search-result-badge">${badgeText}</span>` : ''}
+                </div>
+                <div class="search-result-item-desc">${desc}</div>
+            `;
+            catContainer.appendChild(item);
+        }
+
+        // 1. Search in Profile Biometrics
+        if (profile.name && profile.name.toLowerCase().includes(query)) {
+            addResultItem('profile', 'Nama Pengguna', `Nama Anda terdaftar sebagai "${profile.name}".`, 'fa-solid fa-user');
+        }
+        if (query.includes('umur') || query.includes('usia') || (profile.age && profile.age.toString().includes(query))) {
+            addResultItem('profile', 'Umur / Usia', `Umur Anda adalah ${profile.age} tahun.`, 'fa-solid fa-calendar-days');
+        }
+        if (query.includes('berat') || query.includes('bb') || (profile.weight && profile.weight.toString().includes(query))) {
+            addResultItem('profile', 'Berat Badan', `Berat badan Anda adalah ${profile.weight} kg.`, 'fa-solid fa-weight-scale');
+        }
+        if (query.includes('tinggi') || query.includes('tb') || (profile.height && profile.height.toString().includes(query))) {
+            addResultItem('profile', 'Tinggi Badan', `Tinggi badan Anda adalah ${profile.height} cm.`, 'fa-solid fa-ruler-vertical');
+        }
+        if (profile.complaints && profile.complaints.toLowerCase().includes(query)) {
+            addResultItem('profile', 'Keluhan Kesehatan Anda', `Keluhan aktif saat ini: "${profile.complaints}"`, 'fa-solid fa-comment-medical');
+        }
+
+        // 2. Search in Medicines
+        medicines.forEach(med => {
+            if (med.name.toLowerCase().includes(query) || med.dosage.toLowerCase().includes(query)) {
+                addResultItem('meds', med.name, `Dosis: ${med.dosage} | Jadwal: ${med.times.join(', ')}`, 'fa-solid fa-capsules', 'Aktif');
+            }
+        });
+
+        // 3. Search in Water Logs and Sleep Targets
+        if (query.includes('air') || query.includes('minum') || query.includes('hidrasi')) {
+            addResultItem('activity', 'Konsumsi Air Harian', `Anda telah meminum ${waterLogs.consumed} ml air hari ini dari target harian Anda.`, 'fa-solid fa-glass-water', `${waterLogs.consumed} ml`);
+        }
+        if (query.includes('tidur') || query.includes('bangun') || query.includes('istirahat')) {
+            addResultItem('activity', 'Waktu Tidur Target', `Target istirahat malam: ${sleepLogs.targetSleepTime} - ${sleepLogs.targetWakeTime}`, 'fa-solid fa-moon');
+            if (sleepLogs.history.length > 0) {
+                const lastLog = sleepLogs.history[sleepLogs.history.length - 1];
+                addResultItem('activity', 'Durasi Tidur Semalam', `Tidur jam ${lastLog.sleepTime}, bangun jam ${lastLog.wakeTime} (${lastLog.duration} jam).`, 'fa-solid fa-bed', `${lastLog.duration} jam`);
+            }
+        }
+
+        // 4. Search in Activity Logs
+        activityLogs.forEach(act => {
+            if (act.text.toLowerCase().includes(query)) {
+                addResultItem('activity', act.text, `Kategori: ${act.type} | Tanggal: ${act.date} pukul ${act.time}`, 'fa-solid fa-clock-rotate-left');
+            }
+        });
+
+        // 5. Search in Rule-Based Illness Database
+        Object.keys(AnalysisEngine.ILLNESS_RULES).forEach(key => {
+            const rule = AnalysisEngine.ILLNESS_RULES[key];
+            const nameMatch = rule.name.toLowerCase().includes(query);
+            const dietMatch = rule.dietRecommendations.toLowerCase().includes(query);
+            const avoidMatch = rule.avoidList.some(item => item.toLowerCase().includes(query));
+            const recMatch = rule.recommendations.some(item => item.toLowerCase().includes(query));
+
+            if (nameMatch || dietMatch || avoidMatch || recMatch) {
+                let recHtml = `<ul style="margin-left: 15px; margin-top: 5px; list-style: disc;">`;
+                rule.recommendations.forEach(r => {
+                    recHtml += `<li>${r}</li>`;
+                });
+                recHtml += `</ul>`;
+
+                let avoidHtml = rule.avoidList.join(', ');
+
+                const fullDescription = `
+                    <strong>Diet yang Dianjurkan:</strong> ${rule.dietRecommendations}<br/>
+                    <strong>Pantangan Utama:</strong> <span style="color: var(--accent-rose); font-weight: 500;">${avoidHtml}</span><br/>
+                    <strong>Rekomendasi Pola Hidup:</strong> ${recHtml}
+                `;
+                addResultItem('rules', rule.name, fullDescription, 'fa-solid fa-brain', 'AI Health Logic');
+            }
+        });
+
+        if (!resultsFound) {
+            searchResultsContent.innerHTML = `
+                <div style="text-align: center; color: var(--text-muted); padding: 40px 0;">
+                    <i class="fa-solid fa-magnifying-glass-minus" style="font-size: 48px; margin-bottom: 16px; color: rgba(255,255,255,0.05);"></i>
+                    <p style="font-size: 15px; font-weight: 600; color: var(--text-secondary);">Tidak ada data kesehatan yang cocok</p>
+                    <p style="font-size: 13px; margin-top: 4px;">Coba gunakan kata kunci lain seperti "diabetes", "air", "tidur", atau nama obat Anda.</p>
+                </div>
+            `;
+        }
+
+        modalSearchResults.classList.add('active');
+    }
+
+    if (btnSearchTrigger) {
+        btnSearchTrigger.addEventListener('click', performSearch);
+    }
+
+    if (searchInput) {
+        searchInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                performSearch();
+            }
+        });
+    }
+
+    if (btnCloseSearchModal) {
+        btnCloseSearchModal.addEventListener('click', () => {
+            modalSearchResults.classList.remove('active');
+        });
+    }
+
+    if (modalSearchResults) {
+        modalSearchResults.addEventListener('click', (e) => {
+            if (e.target === modalSearchResults) {
+                modalSearchResults.classList.remove('active');
             }
         });
     }
